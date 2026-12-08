@@ -1,0 +1,195 @@
+/* Apple 风格覆盖层：macOS / Apple 官网观感。
+   只改视觉变量与表层样式，不动结构、ID 与脚本。
+
+
+   【2026-11-17 修主题切换】全部规则收敛到 body.theme-light 之下。
+   原来变量钉在 :root / body 上、另有 65 处 !important，
+   结果深色主题被完全压死：点主题按钮只改类名、画面不变。
+   现在浅色走本文件，深色走 styles.css 原有配色。 */
+
+body.theme-light {
+  color-scheme: light !important;
+
+  --wb-bg: #f5f5f7;
+  --wb-panel: rgba(255, 255, 255, 0.78);
+  --wb-panel-solid: #ffffff;
+  --wb-panel-soft: rgba(255, 255, 255, 0.62);
+  --wb-line: rgba(0, 0, 0, 0.075);
+  --wb-line-strong: rgba(0, 113, 227, 0.32);
+  --wb-cyan: #0071e3;
+  --wb-sky: #007aff;
+  --wb-indigo: #5e5ce6;
+  --wb-success: #248a3d;
+  --wb-text: #1d1d1f;
+  --wb-muted: #6e6e73;
+  --wb-muted-2: #86868b;
+  --wb-gradient: linear-gradient(135deg, #0071e3 0%, #007aff 100%);
+  --wb-radius: 20px;
+}
+
+body.theme-light {
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.theme-light::before, body.theme-light::after {
+  display: none !important;
+}
+
+body.theme-light ::selection {
+  background: rgba(0, 113, 227, 0.18) !important;
+}
+
+body.theme-light .topbar {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+body.theme-light .brand-copy h1, body.theme-light .brand-copy p, body.theme-light .topbar h1, body.theme-light .topbar p {
+  color: #1d1d1f !important;
+}
+
+body.theme-light .brand-copy .grad, body.theme-light h1 .grad, body.theme-light .grad {
+  background: none !important;
+  -webkit-text-fill-color: #0071e3 !important;
+  color: #0071e3 !important;
+}
+
+body.theme-light .workflow-card, body.theme-light .control-section, body.theme-light .sidebar-idle-assist, body.theme-light .idle-action-card, body.theme-light .idle-guide-panel, body.theme-light .data-panel, body.theme-light .canvas-panel, body.theme-light .summary-panel, body.theme-light .status-banner, body.theme-light .idle-hero, body.theme-light .idle-upload-zone {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 10px 30px rgba(0, 0, 0, 0.045) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+body.theme-light .workspace, body.theme-light .side-panel {
+  background: transparent !important;
+}
+
+body.theme-light .idle-hero {
+  background: linear-gradient(155deg, #ffffff 0%, #f2f6fc 100%) !important;
+  border-radius: 24px !important;
+}
+
+body.theme-light .idle-hero-copy h1, body.theme-light .idle-hero-copy h2, body.theme-light .idle-hero h1 {
+  color: #1d1d1f !important;
+  letter-spacing: -0.02em !important;
+  font-weight: 600 !important;
+}
+
+body.theme-light .idle-hero-copy p, body.theme-light .idle-kicker, body.theme-light .idle-kicker-note, body.theme-light .idle-hero-metrics small, body.theme-light .section-head h2 ~ *, body.theme-light .control-section label {
+  color: #6e6e73 !important;
+}
+
+body.theme-light .idle-hero-art, body.theme-light #idle-part-3d, body.theme-light #marketing-part-3d {
+  background: radial-gradient(circle at 50% 45%, rgba(0, 113, 227, 0.07), transparent 68%) !important;
+  border-radius: 20px !important;
+}
+
+body.theme-light .idle-upload-zone {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1.5px dashed rgba(0, 113, 227, 0.32) !important;
+}
+
+body.theme-light .idle-upload-zone:hover {
+  border-color: rgba(0, 113, 227, 0.7) !important;
+  background: rgba(0, 113, 227, 0.035) !important;
+}
+
+body.theme-light .idle-format-list b {
+  background: #f5f5f7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  color: #6e6e73 !important;
+}
+
+body.theme-light button, body.theme-light .icon-button, body.theme-light .pill-button, body.theme-light .utility-toggle, body.theme-light .help-login-button, body.theme-light .workflow-step, body.theme-light .bubble-style-btn, body.theme-light .annotation-tool-button {
+  border-radius: 999px !important;
+}
+
+body.theme-light select, body.theme-light input[type="text"], body.theme-light input[type="number"] {
+  border-radius: 10px !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+}
+
+body.theme-light button, body.theme-light .icon-button, body.theme-light .pill-button, body.theme-light .utility-toggle {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #1d1d1f !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+body.theme-light button:hover, body.theme-light .icon-button:hover, body.theme-light .pill-button:hover, body.theme-light .utility-toggle:hover {
+  background: #ffffff !important;
+  border-color: rgba(0, 113, 227, 0.28) !important;
+}
+
+body.theme-light .icon-button.primary, body.theme-light .pill-button.primary, body.theme-light button.primary, body.theme-light .idle-action-card.primary, body.theme-light .sidebar-idle-assist-demo {
+  background: #0071e3 !important;
+  border-color: #0071e3 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.22) !important;
+}
+
+body.theme-light .icon-button.primary *, body.theme-light .pill-button.primary *, body.theme-light button.primary *, body.theme-light .idle-action-card.primary *, body.theme-light .sidebar-idle-assist-demo * {
+  color: #ffffff !important;
+}
+
+body.theme-light .workflow-step strong, body.theme-light .workflow-step small, body.theme-light .section-head h2, body.theme-light .control-section h2 {
+  color: #1d1d1f !important;
+}
+
+body.theme-light .status-banner {
+  color: #6e6e73 !important;
+}
+
+body.theme-light .status-indicator {
+  background: #30d158 !important;
+  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.16) !important;
+}
+
+body.theme-light .data-panel, body.theme-light .annotation-panel, body.theme-light .gdt-table, body.theme-light .canvas-toolbar {
+  color: #1d1d1f !important;
+}
+
+body.theme-light .auth-card, body.theme-light [class*="-dialog"], body.theme-light [class*="-overlay"] {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16) !important;
+  color: #1d1d1f !important;
+}
+
+body.theme-light .idle-action-card.primary {
+  background: rgba(0, 113, 227, 0.07) !important;
+  border-color: rgba(0, 113, 227, 0.18) !important;
+  box-shadow: none !important;
+}
+
+body.theme-light .idle-action-card.primary * {
+  color: #0071e3 !important;
+}
+
+body.theme-light .idle-action-card.primary:hover {
+  background: rgba(0, 113, 227, 0.12) !important;
+}
+
+body.theme-light .idle-upload-zone {
+  background-image: none !important;
+}
+
+body.theme-light .idle-upload-zone::before, body.theme-light .idle-upload-zone::after {
+  display: none !important;
+}
+
+/* html 不属于 body，变量继承不到；能识别 :has 的浏览器把页面底色一起换掉 */
+:root:has(body.theme-light) { background: #f5f5f7; }

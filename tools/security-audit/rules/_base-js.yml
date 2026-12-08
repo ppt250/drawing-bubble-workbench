@@ -1,0 +1,183 @@
+# 通用原生 JS / 浏览器端风险规则
+# 适用：无框架、无构建、直接跑在浏览器里的项目（本项目群的主要形态）
+# 每条规则都必须能对应到一个「可执行的确认动作」，否则不进这套规则
+rules:
+  # ---------- 注入面 ----------
+  # 说明：静态分析无法判断 ${total} 这类插值是否为数字，
+  # 因此采用「分层」策略：完全没有 esc() 的模板 → ERROR（高置信）；
+  # 混合了 esc() 的 → INFO（需人工确认，不占 P1 名额）。实战抽查见 README。
+  - id: js.html.sink-template-literal-unescaped
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      innerHTML 拼入模板字面量，且整个模板中**没有任何** esc() 调用 —— 高置信注入风险。
+      确认动作：看每个 ${} 的实际类型；若全是数字/常量则判为不成立并写理由。
+    patterns:
+      - pattern: $EL.innerHTML = $T
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^`[\s\S]*\$\{'
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^(?![\s\S]*esc\()'
+
+  - id: js.html.sink-template-literal-mixed
+    languages: [javascript]
+    severity: INFO
+    message: >-
+      innerHTML 模板中插值与 esc() 混用。需逐个确认：未过 esc() 的那几个插值是什么类型。
+      这类多为误报（数字插值），但也可能漏掉单个未转义字段。
+    patterns:
+      - pattern: $EL.innerHTML = $T
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^`[\s\S]*\$\{'
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^(?=[\s\S]*esc\()'
+
+  - id: js.html.sink-concat
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      innerHTML 使用字符串拼接且本行未见 esc()。拼接值未转义时构成 XSS。
+      确认动作：追查 + 右侧每个变量，全部为常量/数字则判为不成立。
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $A + $B
+          - pattern: $EL.innerHTML += $A + $B
+      - pattern-not: $EL.innerHTML = $A + esc($X)
+      - pattern-not: $EL.innerHTML += $A + esc($X)
+
+  - id: js.document-write
+    languages: [javascript]
+    severity: WARNING
+    message: 使用 document.write 注入 HTML，容易与未转义数据组合成注入点。
+    pattern: document.write(...)
+
+  - id: js.dynamic-code-eval
+    languages: [javascript]
+    severity: ERROR
+    message: eval / new Function 会把字符串当代码执行，若来源可控即为远程代码执行。
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+
+  - id: js.onclick-inline-handler
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      用字符串拼接生成内联 onclick/onerror 处理器，属性值逃逸会导致注入，
+      且 CSP 无法生效。确认动作：改为 addEventListener + data-* 传参。
+    patterns:
+      - pattern-either:
+          - pattern: |
+              `... onclick="..." ...`
+          - pattern: |
+              '... onclick="..." ...'
+      - pattern-regex: onclick\s*=\s*["']?\$\{
+
+  # ---------- 密钥与凭据 ----------
+  - id: js.hardcoded-secret-generic
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      疑似硬编码凭据。确认动作：判断该值是否具备写权限；若有，必须移出前端并轮换。
+      注意：仅"可读"的公开 key（publishable/anon）不等同于漏洞，但需记录暴露面。
+    patterns:
+      - pattern-regex: (?i)(api[_-]?key|secret|token|password|passwd|pwd|app[_-]?secret|access[_-]?key)\s*[:=]\s*["'][A-Za-z0-9_\-]{12,}["']
+      - pattern-not-regex: (?i)(placeholder|example|xxx+|your[_-]?|dummy|test[_-]?key|process\.env)
+
+  - id: js.bearer-or-token-literal
+    languages: [generic]
+    severity: WARNING
+    message: 代码中出现疑似平台前缀的 token 字面量。
+    pattern-regex: \b(wbpk|sk|pk|ghp|gho|xox[bap])_[A-Za-z0-9]{16,}
+
+  # ---------- 错误处理与数据完整性 ----------
+  - id: js.empty-catch
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      空的 catch 块会静默吞掉异常，导致"看起来成功、实际失败"。
+      确认动作：至少 console.error 或记录到可见状态。
+    pattern: |
+      try { ... } catch ($E) { }
+
+  - id: js.catch-swallow-return
+    languages: [javascript]
+    severity: INFO
+    message: catch 内只返回 null/false/undefined，调用方无法区分"无数据"与"出错"。
+    patterns:
+      - pattern: |
+          catch ($E) { return $X; }
+      - metavariable-pattern:
+          metavariable: $X
+          pattern-either:
+            - pattern: "null"
+            - pattern: "false"
+            - pattern: "undefined"
+
+  - id: js.json-parse-unguarded
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      JSON.parse 未包裹 try/catch（或未用安全封装），存储被写坏时整站会崩。
+      确认动作：确认此处是否有上层兜底；导入路径必须有 schema 校验。
+    patterns:
+      - pattern: JSON.parse(...)
+      - pattern-not-inside: |
+          try { ... } catch ($E) { ... }
+      - pattern-not-inside: |
+          function $SAFE($...ARGS) { try { ... } catch ($E) { ... } }
+
+  - id: js.localstorage-parse-direct
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      直接从 localStorage 取值后 JSON.parse，缺少版本号与字段校验。
+      确认动作：导入/加载路径必须校验必需字段（如 weeks/meetings）再落库。
+    pattern-either:
+      - pattern: JSON.parse(localStorage.getItem(...))
+      - pattern: JSON.parse($LS.getItem(...))
+
+  # ---------- 存储与同步 ----------
+  - id: js.save-then-render-no-validate
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      载入外部数据后直接 saveDB()/render()，未经字段校验。
+      一旦上游数据残缺，会把坏数据写回本地并同步到云端。
+    patterns:
+      - pattern: |
+          DB = $D; ...
+          saveDB(); ...
+          render();
+
+  - id: js.cloud-write-without-guard
+    languages: [javascript]
+    severity: INFO
+    message: >-
+      云端写入前未做数据完整性检查。确认动作：确认写入前是否校验过必需字段。
+    pattern-either:
+      - pattern: Store.set(...)
+      - pattern: $OBJ.update({...})
+
+  # ---------- 资源与安全头 ----------
+  - id: js.external-script-no-integrity
+    languages: [html]
+    severity: WARNING
+    message: 引入外部脚本但无 integrity（SRI），CDN 被篡改时无防护。
+    patterns:
+      - pattern: <script src="http$S://..."></script>
+      - pattern-not: <script src="..." integrity="..."></script>
+
+  - id: html.target-blank-noopener
+    languages: [html]
+    severity: INFO
+    message: target="_blank" 缺少 rel="noopener"，新页面可通过 window.opener 反向控制。
+    patterns:
+      - pattern: <a target="_blank" ...>
+      - pattern-not: <a target="_blank" rel="...noopener..." ...>

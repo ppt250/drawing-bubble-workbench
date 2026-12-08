@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>人员与权限 · 图纸气泡标注工作台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 24px 64px; background:#f6f7f9; color:#1c2a3a;
+         font:14px/1.7 "Microsoft YaHei",-apple-system,sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; }
+  h1 { font-size:26px; font-weight:700; color:#16324f; letter-spacing:-.6px; margin:0 0 6px; }
+  .meta { color:#8a95a3; font-size:12.5px; margin-bottom:26px; }
+  .card { background:#fff; border-radius:16px; padding:24px 26px; box-shadow:0 6px 24px rgba(22,50,79,.06); margin-bottom:20px; }
+  .card h2 { font-size:15px; font-weight:700; margin:0 0 16px; color:#16324f; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select, button { font:inherit; border-radius:10px; padding:9px 12px; border:1px solid #e6eaf0; background:#fff; color:#1c2a3a; }
+  input { flex:1 1 150px; min-width:120px; }
+  button { background:#2f6fed; color:#fff; border:0; cursor:pointer; font-weight:600; }
+  button.ghost { background:#eef2f9; color:#2f6fed; font-weight:500; }
+  button.mini { padding:5px 10px; font-size:12px; border-radius:8px; }
+  button.danger { background:#fdecea; color:#d23b2a; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:#8a95a3; font-weight:500; padding:8px 6px; }
+  td { padding:10px 6px; border-top:1px solid #f0f2f5; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; background:#eef2f9; color:#4b5a6a; }
+  .tag.admin { background:#e8f0ff; color:#2f6fed; }
+  .tag.off { background:#f3f4f6; color:#98a1ac; }
+  .msg { min-height:22px; font-size:12.5px; color:#e8493a; margin-top:10px; }
+  .ok { color:#2fa55f; }
+  a { color:#2f6fed; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>人员与权限</h1>
+  <div class="meta" id="meta">正在读取登录状态… · <a href="/admin/feedback">反馈工单</a> · <a href="/app">← 返回工作台</a></div>
+
+  <div class="card">
+    <h2>图纸识别密钥（DeepSeek）</h2>
+    <div class="row">
+      <input id="secret" type="password" placeholder="粘贴 DeepSeek API Key" autocomplete="off" />
+      <button id="save-secret">保存密钥</button>
+    </div>
+    <div class="msg" id="secret-state">正在读取配置状态…</div>
+    <p style="font-size:12px;color:#8a95a3;margin:4px 0 0">
+      密钥只写服务端发布目录之外，不进发布包、不回显到页面，重新发布也不会丢。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>绑定 / 新增人员</h2>
+    <div class="row">
+      <input id="uid" placeholder="钉钉 userid（必填）" />
+      <input id="name" placeholder="姓名" />
+      <select id="role">
+        <option value="member">普通成员</option>
+        <option value="admin">管理员</option>
+      </select>
+      <button id="add">保存绑定</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>已绑定人员</h2>
+    <table>
+      <thead><tr><th>姓名</th><th>钉钉 userid</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="6" style="color:#98a1ac">读取中…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var SID_KEY = "drawingBubbleSid";
+  function sid() { try { return localStorage.getItem(SID_KEY) || ""; } catch (e) { return ""; } }
+  function api(url, method, body) {
+    var headers = { "Content-Type": "application/json" };
+    if (sid()) headers["X-Session-Id"] = sid();
+    return fetch(url, { method: method || "GET", headers: headers,
+                        body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function msg(text, good) {
+    var el = document.getElementById("msg");
+    el.textContent = text || "";
+    el.className = "msg" + (good ? " ok" : "");
+  }
+  function render(users) {
+    var tb = document.getElementById("tbody");
+    if (!users.length) { tb.innerHTML = '<tr><td colspan="6" style="color:#98a1ac">还没有绑定人员。钉钉登录后会自动建号，也可以在这里预先绑定。</td></tr>'; return; }
+    tb.innerHTML = users.map(function (u) {
+      var role = u.role === "admin";
+      return "<tr><td>" + esc(u.name) + "</td><td>" + esc(u.dingtalk_userid) + "</td>" +
+        '<td><span class="tag ' + (role ? "admin" : "") + '">' + (role ? "管理员" : "成员") + "</span></td>" +
+        '<td><span class="tag ' + (u.active ? "" : "off") + '">' + (u.active ? "启用" : "停用") + "</span></td>" +
+        "<td>" + esc(u.last_login || "—") + "</td>" +
+        '<td><button class="mini ghost" data-role="' + esc(u.dingtalk_userid) + '" data-name="' + esc(u.name) + '">' +
+        (role ? "取消管理员" : "设为管理员") + "</button> " +
+        '<button class="mini ' + (u.active ? "danger" : "ghost") + '" data-toggle="' + esc(u.dingtalk_userid) +
+        '" data-name="' + esc(u.name) + '" data-active="' + (u.active ? 1 : 0) + '">' +
+        (u.active ? "停用" : "启用") + "</button></td></tr>";
+    }).join("");
+    tb.querySelectorAll("button[data-role]").forEach(function (b) {
+      b.onclick = function () {
+        api("/api/admin/users", "POST", { dingtalk_userid: b.dataset.role, name: b.dataset.name,
+                                          role: b.textContent.indexOf("取消") === 0 ? "member" : "admin" })
+          .then(function (r) { msg(r.ok ? "已更新角色" : (r.body.error || "保存失败"), r.ok); load(); });
+      };
+    });
+    tb.querySelectorAll("button[data-toggle]").forEach(function (b) {
+      b.onclick = function () {
+        api("/api/admin/users", "POST", { dingtalk_userid: b.dataset.toggle, name: b.dataset.name,
+                                          active: b.dataset.active === "1" ? false : true })
+          .then(function (r) { msg(r.ok ? "已更新状态" : (r.body.error || "保存失败"), r.ok); load(); });
+      };
+    });
+  }
+  function load() {
+    api("/api/admin/users").then(function (r) {
+      if (!r.ok) { document.getElementById("tbody").innerHTML =
+        '<tr><td colspan="6" style="color:#e8493a">' + esc(r.body.error || "无权限，请先用管理员钉钉账号登录") + "</td></tr>"; return; }
+      render(r.body.users || []);
+    });
+  }
+  api("/api/auth/status").then(function (r) {
+    var st = r.body || {};
+    document.getElementById("meta").innerHTML =
+      (st.mode === "dingtalk" ? "钉钉登录" : "本地演示模式") + " · " +
+      (st.authenticated ? "当前：" + esc((st.user || {}).nickname || "已登录") : "未登录") +
+      ' · <a href="/app">← 返回工作台</a>';
+  });
+  document.getElementById("add").onclick = function () {
+    var uid = document.getElementById("uid").value.trim();
+    if (!uid) { msg("请填钉钉 userid"); return; }
+    api("/api/admin/users", "POST", { dingtalk_userid: uid,
+        name: document.getElementById("name").value.trim(),
+        role: document.getElementById("role").value, active: true })
+      .then(function (r) {
+        msg(r.ok ? "已保存" : (r.body.error || "保存失败"), r.ok);
+        if (r.ok) { document.getElementById("uid").value = ""; document.getElementById("name").value = ""; load(); }
+      });
+  };
+  function loadSecret() {
+    api("/api/admin/secret").then(function (r) {
+      var el = document.getElementById("secret-state");
+      if (!r.ok) { el.textContent = r.body.error || "无权限读取配置状态"; el.className = "msg"; return; }
+      el.textContent = r.body.configured
+        ? "当前状态：已配置（" + (r.body.runtime_set ? "运行时保存" : "随包文件") + "）"
+        : "当前状态：未配置，上传识别会返回 503";
+      el.className = "msg" + (r.body.configured ? " ok" : "");
+    });
+  }
+  document.getElementById("save-secret").onclick = function () {
+    var key = document.getElementById("secret").value.trim();
+    if (!key) { msg("请粘贴密钥"); return; }
+    api("/api/admin/secret", "POST", { key: key }).then(function (r) {
+      msg(r.ok ? "密钥已保存，识别功能已启用" : (r.body.error || "保存失败"), r.ok);
+      if (r.ok) { document.getElementById("secret").value = ""; loadSecret(); }
+    });
+  };
+  loadSecret();
+  load();
+})();
+</script>
+</body>
+</html>

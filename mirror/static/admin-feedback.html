@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>反馈工单 · 图纸气泡标注工作台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 24px 64px; background:#f6f7f9; color:#1c2a3a;
+         font:14px/1.7 "Microsoft YaHei",-apple-system,sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  h1 { font-size:26px; font-weight:700; color:#16324f; letter-spacing:-.6px; margin:0 0 6px; }
+  .meta { color:#8a95a3; font-size:12.5px; margin-bottom:22px; }
+  .card { background:#fff; border-radius:16px; padding:22px 24px; box-shadow:0 6px 24px rgba(22,50,79,.06); margin-bottom:18px; }
+  .card h2 { font-size:15px; font-weight:700; margin:0 0 14px; color:#16324f; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select, button, textarea { font:inherit; border-radius:10px; padding:9px 12px; border:1px solid #e6eaf0; background:#fff; color:#1c2a3a; }
+  input { flex:1 1 160px; min-width:120px; }
+  textarea { width:100%; min-height:66px; resize:vertical; }
+  button { background:#2f6fed; color:#fff; border:0; cursor:pointer; font-weight:600; }
+  button.ghost { background:#eef2f9; color:#2f6fed; font-weight:500; }
+  button.mini { padding:4px 9px; font-size:12px; border-radius:8px; }
+  button.warn { background:#fdf3e6; color:#c97a10; }
+  button.danger { background:#fdecea; color:#d23b2a; }
+  button:disabled { opacity:.55; cursor:default; }
+  .ticket { border-top:1px solid #f0f2f5; padding:16px 0 6px; }
+  .ticket:first-of-type { border-top:0; }
+  .ticket-head { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .who { font-weight:700; color:#16324f; }
+  .when { color:#98a1ac; font-size:12px; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; background:#eef2f9; color:#4b5a6a; }
+  .tag.pending { background:#fdf3e6; color:#c97a10; }
+  .tag.in_progress { background:#e8f0ff; color:#2f6fed; }
+  .tag.resolved { background:#e8f7ee; color:#2fa55f; }
+  .tag.ignored { background:#f3f4f6; color:#98a1ac; }
+  .tag.new { background:#fdecea; color:#d23a2a; }
+  .body { margin:8px 0 4px; white-space:pre-wrap; }
+  .msgs { margin:10px 0 6px; padding-left:12px; border-left:2px solid #eef2f9; }
+  .m { margin:6px 0; font-size:13px; }
+  .m b { color:#2f6fed; font-weight:600; }
+  .m.user b { color:#4b5a6a; }
+  .atts { margin:6px 0; font-size:12.5px; }
+  .atts a { color:#2f6fed; text-decoration:none; margin-right:12px; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .msg { min-height:20px; font-size:12.5px; color:#e8493a; }
+  .ok { color:#2fa55f; }
+  .empty { color:#98a1ac; font-size:13px; }
+  a { color:#2f6fed; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>反馈工单</h1>
+  <div class="meta" id="meta">正在读取登录状态… · <a href="/people">人员与权限</a> · <a href="/app">← 返回工作台</a></div>
+
+  <div class="card">
+    <h2>筛选</h2>
+    <div class="row">
+      <select id="status">
+        <option value="">全部状态</option>
+        <option value="pending">待处理</option>
+        <option value="in_progress">处理中</option>
+        <option value="resolved">已解决</option>
+        <option value="ignored">已忽略</option>
+      </select>
+      <button id="refresh" class="ghost">刷新</button>
+      <span class="empty" id="count"></span>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>工单列表</h2>
+    <div id="list" class="empty">读取中…</div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var SID_KEY = "drawingBubbleSid";
+  var LABEL = { pending:"待处理", in_progress:"处理中", resolved:"已解决", ignored:"已忽略" };
+  function sid() { try { return localStorage.getItem(SID_KEY) || ""; } catch (e) { return ""; } }
+  function api(url, method, body, isForm) {
+    var headers = {};
+    if (!isForm) headers["Content-Type"] = "application/json";
+    if (sid()) headers["X-Session-Id"] = sid();
+    return fetch(url, { method: method || "GET", headers: headers,
+                        body: body ? (isForm ? body : JSON.stringify(body)) : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function when(ts) {
+    if (!ts) return "";
+    var d = new Date(ts * 1000);
+    return d.toLocaleString("zh-CN", { month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" });
+  }
+  function msg(text, good) {
+    var el = document.getElementById("msg");
+    el.textContent = text || "";
+    el.className = "msg" + (good ? " ok" : "");
+    if (text) setTimeout(function () { if (el.textContent === text) el.textContent = ""; }, 4000);
+  }
+
+  function render(records) {
+    var box = document.getElementById("list");
+    document.getElementById("count").textContent = "共 " + records.length + " 条";
+    if (!records.length) { box.className = "empty"; box.textContent = "当前没有工单。"; return; }
+    box.className = "";
+    box.innerHTML = records.map(function (r) {
+      var cls = /pending|in_progress|resolved|ignored/.test(r.status) ? r.status : "pending";
+      var msgs = (r.messages || []).map(function (m) {
+        return '<div class="m ' + (m.sender_role === "admin" ? "admin" : "user") + '">' +
+          "<b>" + (m.sender_role === "admin" ? "管理员回复" : "用户追问") + "</b> " +
+          '<span class="when">' + when(m.created_at) + "</span><br>" + esc(m.body) + "</div>";
+      }).join("");
+      var atts = (r.attachments || []).map(function (a) {
+        return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.filename || "附件") +
+          " (" + Math.round((a.size || 0) / 1024) + "KB)</a>";
+      }).join("");
+      return '<div class="ticket" data-id="' + esc(r.feedback_id) + '">' +
+        '<div class="ticket-head">' +
+          '<span class="tag ' + cls + '">' + (LABEL[cls] || cls) + "</span>" +
+          (r.admin_unread ? '<span class="tag new">新</span>' : "") +
+          '<span class="who">' + esc(r.user_name || r.user_id || "匿名") + "</span>" +
+          '<span class="when">' + when(r.created_at) + "</span>" +
+          (r.rating ? '<span class="tag">评分 ' + esc(r.rating) + "/5</span>" : "") +
+          (r.job_id ? '<span class="tag">任务 ' + esc(r.job_id) + "</span>" : "") +
+        "</div>" +
+        '<div class="body">' + esc(r.message) + "</div>" +
+        (atts ? '<div class="atts">附件：' + atts + "</div>" : "") +
+        (msgs ? '<div class="msgs">' + msgs + "</div>" : "") +
+        (r.contact ? '<div class="when">联系方式：' + esc(r.contact) + "</div>" : "") +
+        '<textarea data-reply="' + esc(r.feedback_id) + '" placeholder="回复这位同事…"></textarea>' +
+        '<div class="acts">' +
+          '<button class="mini" data-send="' + esc(r.feedback_id) + '">发送回复</button>' +
+          '<button class="mini ghost" data-st="' + esc(r.feedback_id) + '" data-v="in_progress">标为处理中</button>' +
+          '<button class="mini ghost" data-st="' + esc(r.feedback_id) + '" data-v="resolved">标为已解决</button>' +
+          '<button class="mini warn" data-st="' + esc(r.feedback_id) + '" data-v="ignored">忽略</button>' +
+          '<button class="mini danger" data-del="' + esc(r.feedback_id) + '">删除</button>' +
+        "</div></div>";
+    }).join("");
+
+    box.querySelectorAll("button[data-send]").forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.send;
+        var ta = box.querySelector('textarea[data-reply="' + id + '"]');
+        var text = (ta.value || "").trim();
+        if (!text) { msg("回复内容不能为空"); ta.focus(); return; }
+        b.disabled = true;
+        api("/api/admin/feedback/" + encodeURIComponent(id) + "/messages", "POST", { body: text })
+          .then(function (r) {
+            b.disabled = false;
+            msg(r.ok ? "已回复" : (r.body.error || "回复失败"), r.ok);
+            if (r.ok) load();
+          });
+      };
+    });
+    box.querySelectorAll("button[data-st]").forEach(function (b) {
+      b.onclick = function () {
+        b.disabled = true;
+        api("/api/admin/feedback/" + encodeURIComponent(b.dataset.st) + "/status", "POST", { status: b.dataset.v })
+          .then(function (r) {
+            b.disabled = false;
+            msg(r.ok ? "状态已更新" : (r.body.error || "更新失败"), r.ok);
+            if (r.ok) load();
+          });
+      };
+    });
+    box.querySelectorAll("button[data-del]").forEach(function (b) {
+      b.onclick = function () {
+        if (!window.confirm("删除后工单、对话和附件都会一起清掉，确定吗？")) return;
+        b.disabled = true;
+        api("/api/admin/feedback/" + encodeURIComponent(b.dataset.del), "DELETE")
+          .then(function (r) {
+            b.disabled = false;
+            msg(r.ok ? "工单已删除" : (r.body.error || "删除失败"), r.ok);
+            if (r.ok) load();
+          });
+      };
+    });
+  }
+
+  function load() {
+    var st = document.getElementById("status").value;
+    var url = "/api/admin/feedback" + (st ? "?status=" + encodeURIComponent(st) : "");
+    api(url).then(function (r) {
+      if (!r.ok) {
+        document.getElementById("list").className = "empty";
+        document.getElementById("list").textContent = r.body.error || "无权限，请用管理员钉钉账号登录后重试";
+        return;
+      }
+      render(r.body.feedback || []);
+    });
+  }
+
+  api("/api/auth/status").then(function (r) {
+    var st = r.body || {};
+    document.getElementById("meta").innerHTML =
+      (st.mode === "dingtalk" ? "钉钉登录" : "本地演示模式") + " · " +
+      (st.authenticated ? "当前：" + esc((st.user || {}).nickname || "已登录") +
+        ((st.user || {}).is_admin ? "（管理员）" : "（非管理员）") : "未登录") +
+      ' · <a href="/people">人员与权限</a> · <a href="/app">← 返回工作台</a>';
+  });
+  document.getElementById("refresh").onclick = load;
+  document.getElementById("status").onchange = load;
+  load();
+})();
+</script>
+</body>
+</html>

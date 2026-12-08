@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAD 出图 · PDF 转可编辑 DWG</title>
+<link rel="icon" href="/static/brand/icon.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --line: #e3e6ea; --text: #1c2a3a;
+    --sub: #6b7684; --blue: #2f6fed; --green: #107c41; --red: #e8493a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px; background: var(--bg); color: var(--text);
+    font: 15px/1.7 "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  .top a { color: var(--blue); text-decoration: none; font-size: 13px; }
+  h1 { font-size: 22px; margin: 0; }
+  .lead { color: var(--sub); margin: 0 0 22px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+  .drop {
+    border: 2px dashed #c8d2e0; border-radius: 12px; padding: 38px 20px; text-align: center;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--blue); background: #f2f6ff; }
+  .drop strong { display: block; font-size: 16px; margin-bottom: 6px; }
+  .drop span { color: var(--sub); font-size: 13px; }
+  input[type=file] { display: none; }
+  .bar { height: 8px; background: #eef1f5; border-radius: 999px; overflow: hidden; margin: 14px 0 8px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+  .msg { font-size: 13px; color: var(--sub); }
+  .err { color: var(--red); font-size: 14px; }
+  .btn {
+    display: inline-block; border: 0; border-radius: 10px; padding: 11px 20px; font-size: 14px;
+    background: var(--green); color: #fff; cursor: pointer; text-decoration: none;
+  }
+  .btn[disabled] { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  th { color: var(--sub); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 8px; }
+  .kv div { background: #f7f9fb; border-radius: 10px; padding: 10px 12px; }
+  .kv b { display: block; font-size: 18px; }
+  .kv span { font-size: 12px; color: var(--sub); }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  .muted { color: var(--sub); font-size: 13px; }
+  .layers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .layer {
+    display: flex; align-items: center; gap: 7px; border: 1px solid var(--line);
+    border-radius: 9px; padding: 5px 10px; font-size: 12.5px;
+  }
+  .layer i { width: 10px; height: 10px; border-radius: 3px; display: block; }
+  .layer b { font-weight: 600; }
+  .layer span { color: var(--sub); }
+  .opt { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 13px; color: var(--sub); cursor: pointer; }
+  .opt input { margin-top: 2px; }
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .controls label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--sub); }
+  .controls input:not([type=checkbox]), .controls select {
+    max-width: 100%; padding: 7px 8px; border: 1px solid #c8d2e0; border-radius: 7px; background: #fff;
+    color: var(--text); font: inherit; min-width: 90px;
+  }
+  .secondary { padding: 7px 10px; border: 1px solid #c8d2e0; color: var(--blue); background: #fff;
+    border-radius: 7px; cursor: pointer; font: inherit; font-size: 13px; }
+  .secondary:disabled { opacity: .5; cursor: default; }
+  .viewer { overflow: auto; max-height: 480px; border: 1px solid var(--line); background: #e9ecf0; }
+  .drawing { position: relative; width: 100%; line-height: 0; }
+  .drawing img { width: 100%; display: block; }
+  .drawing svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .drawing.picking { cursor: crosshair; }
+  .review-card { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; padding: 13px; }
+  .review-card h3 { margin-top: 0; }
+  .table-scroll { overflow-x: auto; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>CAD 出图</h1>
+    <a href="/">← 返回首页</a>
+  </div>
+  <p class="lead">上传矢量 PDF，保存为可编辑 DWG。待复核的尺寸可在原图上确认测量点。</p>
+
+  <div class="panel">
+    <div class="drop" id="drop">
+      <strong>点击或拖拽 PDF 到这里</strong>
+      <span>只支持 PDF（需要矢量几何），最大 20 MB，只处理第 1 页</span>
+    </div>
+    <input type="file" id="file" accept=".pdf,application/pdf">
+
+    <label class="opt">
+      <input type="checkbox" id="editable" checked>
+      <span>重建可编辑尺寸和文字。取消勾选可按原始字形保留。</span>
+    </label>
+
+    <div id="progress" class="hidden">
+      <div class="bar"><i id="barfill"></i></div>
+      <div class="msg" id="msg">准备中…</div>
+    </div>
+    <div id="error" class="err hidden"></div>
+  </div>
+
+  <div class="panel hidden" id="result">
+    <a class="btn hidden" id="download" href="#" download>下载 DWG</a>
+    <button class="secondary hidden" id="retry-dwg" type="button">重试保存 DWG</button>
+    <span class="muted" id="dwginfo"></span>
+    <div class="err hidden" id="cad-action-error" role="alert"></div>
+
+    <h3>本次出图报告</h3>
+    <div class="kv" id="kv"></div>
+
+    <h3>图层划分</h3>
+    <div class="muted">尺寸和标注分开成两个图层、两种颜色，关掉一个图层就能单独看另一类。</div>
+    <div class="layers" id="layerlist"></div>
+
+    <div id="warnbox"></div>
+
+    <h3>已建成的原生尺寸</h3>
+    <div class="muted" id="dimcount"></div>
+    <table id="dimtable" class="hidden">
+      <thead><tr><th>气泡号</th><th>图上文字</th><th>名义值</th><th>实测值</th><th>类型</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h3>待复核尺寸</h3>
+    <div class="muted" id="downcount"></div>
+    <section id="review-panel" class="hidden" aria-label="CAD 尺寸复核">
+      <div class="controls">
+        <button class="secondary" id="add-missing" type="button">添加漏标</button>
+        <label><input id="coverage" type="checkbox"> 已对照原图核对整页尺寸、公差和视图比例</label>
+        <button class="btn" id="submit-review" type="button">保存复核并生成 DWG</button>
+        <span class="muted" id="queued-count"></span>
+      </div>
+      <ul id="review-queue"></ul>
+      <div class="review-card hidden" id="review-editor">
+        <h3 id="review-heading">定位原图尺寸</h3>
+        <div class="controls">
+          <label>原图尺寸 <input id="review-text" maxlength="110" placeholder="例如 38±0.03"></label>
+          <label>测量方式
+            <select id="review-layout">
+              <option value="source">采用已识别测量点</option>
+              <option value="horizontal">水平尺寸</option>
+              <option value="vertical">竖直尺寸</option>
+              <option value="angular">角度（三点）</option>
+              <option value="radial">直径或半径</option>
+            </select>
+          </label>
+          <label>放大 <input id="review-zoom" type="range" min="1" max="8" value="2" step="0.5"></label>
+        </div>
+        <div class="controls">
+          <button class="secondary" type="button" id="pick-box">框选原尺寸文字</button>
+          <button class="secondary" type="button" id="pick-points">选测量点</button>
+          <button class="secondary" type="button" id="pick-bases">选两个比例基准</button>
+          <button class="secondary" type="button" id="use-bases">沿用刚才的基准</button>
+          <label>基准一（mm） <input id="base-first" type="number" min="0" step="any"></label>
+          <label>基准二（mm） <input id="base-second" type="number" min="0" step="any"></label>
+        </div>
+        <p class="muted" id="pick-status" aria-live="polite"></p>
+        <div class="viewer" id="review-viewer">
+          <div class="drawing" id="review-drawing">
+            <img id="review-image" draggable="false" alt="待复核 PDF 原图">
+            <svg id="review-overlay" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="queue-dimension" type="button">确认尺寸并加入复核</button>
+          <button class="secondary" id="queue-note" type="button">作为说明或重复标注保留</button>
+          <button class="secondary" id="close-editor" type="button">关闭定位</button>
+        </div>
+      </div>
+    </section>
+    <div class="table-scroll">
+      <table id="downtable" class="hidden">
+        <thead><tr><th>编号</th><th>图上文字</th><th>原因</th><th>复核</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/static/cad-review.js"></script>
+<script>
+(function () {
+  var Q = new URLSearchParams(location.search);
+  var sid = Q.get("_sid");
+  var sharecode = Q.get("sharecode");
+  var drop = document.getElementById("drop");
+  var fileInput = document.getElementById("file");
+  var progress = document.getElementById("progress");
+  var barfill = document.getElementById("barfill");
+  var msg = document.getElementById("msg");
+  var errorBox = document.getElementById("error");
+  var result = document.getElementById("result");
+  var activeJob = null;
+  var currentUpload = 0;
+  var actionPending = false;
+
+  function api(path) {
+    var sep = path.indexOf("?") >= 0 ? "&" : "?";
+    if (sid) path += sep + "_sid=" + encodeURIComponent(sid);
+    if (sharecode) path += (path.indexOf("?") >= 0 ? "&" : "?") + "sharecode=" + encodeURIComponent(sharecode);
+    return path;
+  }
+
+  // 返回首页 / 下载链接同样要带着这两个参数，否则下一跳被平台或登录墙拦下
+  (function fixLinks() {
+    var keep = [];
+    if (sid) keep.push("_sid=" + encodeURIComponent(sid));
+    if (sharecode) keep.push("sharecode=" + encodeURIComponent(sharecode));
+    if (!keep.length) return;
+    var suffix = "?" + keep.join("&");
+    document.querySelectorAll('a[href="/"]').forEach(function (a) { a.href = "/" + suffix; });
+  })();
+
+  function showError(text) {
+    errorBox.textContent = text;
+    errorBox.classList.remove("hidden");
+    progress.classList.add("hidden");
+    result.classList.add("hidden");
+  }
+
+  function setProgress(p, text) {
+    progress.classList.remove("hidden");
+    barfill.style.width = Math.max(0, Math.min(100, p || 0)) + "%";
+    msg.textContent = text || "";
+  }
+
+  drop.addEventListener("click", function () { fileInput.click(); });
+  drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault();
+    drop.classList.remove("over");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files && fileInput.files[0]) upload(fileInput.files[0]);
+  });
+
+  function upload(file) {
+    var uploadNumber = ++currentUpload;
+    activeJob = null;
+    actionPending = false;
+    errorBox.classList.add("hidden");
+    result.classList.add("hidden");
+    if (!/\.pdf$/i.test(file.name)) {
+      showError("只支持 PDF：CAD 出图需要从 PDF 里取矢量几何，图片做不到干净的线。");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      showError("文件超过 20 MB，请先压缩再上传。");
+      return;
+    }
+    setProgress(5, "正在上传…");
+    var form = new FormData();
+    form.append("file", file, file.name);
+    var mode = document.getElementById("editable").checked ? "1" : "0";
+    var url = api("/api/cad/jobs?editable=" + mode);
+    fetch(url, { method: "POST", body: form, credentials: "include" })
+      .then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+      })
+      .then(function (res) {
+        if (uploadNumber !== currentUpload) return;
+        if (!res.ok) throw new Error((res.body && res.body.error) || ("HTTP " + res.status));
+        activeJob = res.body.job_id;
+        poll(res.body.job_id);
+      })
+      .catch(function (err) { if (uploadNumber === currentUpload) showError("上传失败：" + (err.message || err)); });
+  }
+
+  function poll(jobId) {
+    if (jobId !== activeJob) return;
+    fetch(api("/api/cad/jobs/" + jobId), { credentials: "include" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (jobId !== activeJob) return;
+        if (!res.ok) throw new Error((res.body && res.body.error) || "查询失败");
+        var job = res.body;
+        setProgress(job.progress, job.message);
+        if (job.status === "done") return render(job);
+        if (job.status === "failed") return showError("出图失败：" + (job.message || "未知错误"));
+        setTimeout(function () { poll(jobId); }, 1200);
+      })
+      .catch(function (err) { if (jobId === activeJob) showError("出图失败：" + (err.message || err)); });
+  }
+
+  function cell(row, text) {
+    var td = document.createElement("td");
+    td.textContent = text == null ? "" : String(text);
+    row.appendChild(td);
+  }
+
+  function doAction(job, action, body) {
+    if (actionPending || activeJob !== job.job_id) return;
+    actionPending = true;
+    document.getElementById("cad-action-error").classList.add("hidden");
+    document.getElementById("submit-review").disabled = true;
+    document.getElementById("retry-dwg").disabled = true;
+    setProgress(60, action === "review" ? "正在提交尺寸复核…" : "正在重试保存 DWG…");
+    fetch(api("/api/cad/jobs/" + job.job_id + "/" + action), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body), credentials: "include"
+    }).then(async function (response) {
+      var data = await response.json();
+      if (!response.ok) throw new Error(data.error || "CAD 操作失败");
+      poll(job.job_id);
+    }).catch(function (error) {
+      if (activeJob !== job.job_id) return;
+      render(job);
+      var message = document.getElementById("cad-action-error");
+      message.textContent = error.message;
+      message.classList.remove("hidden");
+    });
+  }
+
+  var review = window.WorkBuddyCADReview(api, doAction);
+
+  function render(job) {
+    actionPending = false;
+    progress.classList.add("hidden");
+    result.classList.remove("hidden");
+    var dl = document.getElementById("download");
+    dl.classList.toggle("hidden", !job.dwg_available);
+    dl.href = api("/api/cad/jobs/" + job.job_id + "/dwg");
+    dl.setAttribute("download", job.dwg_name || "drawing.dwg");
+    document.getElementById("dwginfo").textContent = job.dwg_available
+      ? (job.dwg_name || "") + " · " + ((job.dwg_bytes || 0) / 1024 / 1024).toFixed(2) + " MB"
+      : job.dwg_error || "DWG 尚未生成";
+    var rep = job.report || {};
+    dl.textContent = rep.validation === "review_required" ? "下载待复核 DWG" : "下载 DWG";
+    var retry = document.getElementById("retry-dwg");
+    retry.disabled = false;
+    retry.classList.toggle("hidden", Boolean(job.dwg_available));
+    retry.onclick = function () { doAction(job, "dwg", {}); };
+    document.getElementById("submit-review").disabled = false;
+    var actionError = document.getElementById("cad-action-error");
+    actionError.textContent = job.review_error || "";
+    actionError.classList.toggle("hidden", !job.review_error);
+    review.render(job);
+    var kv = document.getElementById("kv");
+    kv.innerHTML = "";
+    function add(value, label) {
+      var d = document.createElement("div");
+      var b = document.createElement("b");
+      b.textContent = value;
+      var s = document.createElement("span");
+      s.textContent = label;
+      d.appendChild(b); d.appendChild(s);
+      kv.appendChild(d);
+    }
+    add(rep.scale_mm_per_pt + " mm/pt", rep.scale_source === "circles" || rep.scale_source === "evidence"
+        ? "比例（由原图尺寸交叉核验）" : "比例（纸面 1:1）");
+    var g = rep.geometry || {};
+    add((g.line || 0) + (g.arc || 0) + (g.circle || 0) + (g.poly || 0), "矢量图元（线/弧/圆/多段线）");
+    add((rep.dimensions || []).length, "原生尺寸 DIMENSION");
+    add((rep.notes || []).length, "可编辑文字");
+    add((rep.editable || {}).dim_text || 0, "尺寸层文字（数字）");
+    add((rep.editable || {}).note_text || 0, "标注层文字（说明）");
+    add((rep.downgraded || []).length, "待复核尺寸");
+
+    // 图层清单：颜色按 ACI 映射，和 DXF 里看到的保持一致
+    var ACI = { 1: "#d32f2f", 2: "#b8860b", 3: "#2e7d32", 4: "#0097a7", 7: "#333333", 8: "#9e9e9e", 9: "#c8c8c8" };
+    var list = document.getElementById("layerlist");
+    list.innerHTML = "";
+    (rep.layers || []).forEach(function (L) {
+      var d = document.createElement("div");
+      d.className = "layer";
+      var i = document.createElement("i");
+      i.style.background = ACI[L.color] || "#999";
+      var b = document.createElement("b");
+      b.textContent = L.name;
+      var s = document.createElement("span");
+      s.textContent = L.desc || "";
+      d.appendChild(i); d.appendChild(b); d.appendChild(s);
+      list.appendChild(d);
+    });
+
+    var warn = document.getElementById("warnbox");
+    warn.innerHTML = "";
+    (rep.warnings || []).forEach(function (w) {
+      var p = document.createElement("div");
+      p.className = "err";
+      p.textContent = w;
+      warn.appendChild(p);
+    });
+
+    var dims = rep.dimensions || [];
+    document.getElementById("dimcount").textContent = dims.length ? ("共 " + dims.length + " 个，数字由标注点实测生成，拖动夹点会重算") : "本次没有建成原生尺寸";
+    var dt = document.getElementById("dimtable");
+    dt.classList.toggle("hidden", !dims.length);
+    var body = dt.querySelector("tbody");
+    body.innerHTML = "";
+    dims.slice(0, 60).forEach(function (d) {
+      var tr = document.createElement("tr");
+      cell(tr, d.bubble || d.handle); cell(tr, d.text); cell(tr, d.nominal); cell(tr, d.measured); cell(tr, d.kind);
+      body.appendChild(tr);
+    });
+
+    var downs = rep.downgraded || [];
+    document.getElementById("downcount").textContent = downs.length ? ("共 " + downs.length + " 项") : "无";
+    var dtable = document.getElementById("downtable");
+    dtable.classList.toggle("hidden", !downs.length);
+    var dbody = dtable.querySelector("tbody");
+    dbody.innerHTML = "";
+    downs.forEach(function (d) {
+      var tr = document.createElement("tr");
+      var measurement = d.observed == null ? "" : " 实测值 " + d.observed;
+      cell(tr, d.bubble); cell(tr, d.text); cell(tr, d.reason + measurement);
+      if (d.id && job.editable && rep.source_page) {
+        var action = document.createElement("td");
+        var locate = document.createElement("button");
+        locate.className = "secondary";
+        locate.type = "button";
+        locate.textContent = "定位复核";
+        locate.onclick = function () { review.open(d); };
+        action.appendChild(locate);
+        tr.appendChild(action);
+      } else {
+        cell(tr, "");
+      }
+      dbody.appendChild(tr);
+    });
+  }
+})();
+</script>
+</body>
+</html>

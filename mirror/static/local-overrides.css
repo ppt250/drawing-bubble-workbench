@@ -1,0 +1,65 @@
+/* 本地改造层：删除登录 / 账号相关的可见 UI。
+   保留 DOM 是为了让原站脚本仍能正常绑定事件；整份文件停用即可回滚。 */
+#auth-login-btn,
+#auth-user-menu,
+#admin-nav-link,
+#auth-gate,
+.help-login-button,
+.auth-gate {
+  display: none !important;
+}
+
+/* 识别中的占位符：把「文件已上传」这种静态文案换成带进度和失败重试的活状态，
+   否则 A3 图纸分块识别要 60-90 秒，界面看起来像卡死。 */
+.processing-placeholder .processing-hint {
+  display: block;
+  max-width: 34em;
+  margin: 0 auto;
+  color: #5b6670;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.processing-placeholder .processing-hint.is-error {
+  color: #b3261e;
+}
+
+.processing-placeholder .processing-pct {
+  display: block;
+  margin-top: 8px;
+  color: #1f6feb;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.processing-placeholder .processing-retry {
+  margin-top: 14px;
+  padding: 8px 20px;
+  border: 1px solid #1f6feb;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f6feb;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.processing-placeholder .processing-retry:hover {
+  background: #eef4ff;
+}
+
+/* 钉钉 / 部分移动 WebView 对 display:none 的文件框调用 click() 会静默失效，
+   所以不能用 hidden，改成 1px 透明定位：不可见但仍是可触发的真实控件。 */
+#file-input.visually-hidden-file {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

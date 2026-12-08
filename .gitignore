@@ -1,0 +1,87 @@
+# ══════════════════════════════════════════════
+# 凭据
+# ══════════════════════════════════════════════
+.env.local
+.env
+.env.*
+*.env
+dingtalk.json
+mirror/dingtalk.json
+secrets.*
+
+# ══════════════════════════════════════════════
+# 运行时数据与测试数据（含数据库）
+# ══════════════════════════════════════════════
+fresh-data/
+e2e-data/
+mirror/data/
+*.db
+*.db-journal
+*.db-wal
+*.sqlite3
+*.csv
+*.xlsx
+*.xls
+
+# ══════════════════════════════════════════════
+# 临时与备份
+# ══════════════════════════════════════════════
+*.bak
+*.bak-*
+*.orig-*
+_probe.html
+*_probe.html
+*.log
+cmp_*.png
+bbox_check.png
+
+# ══════════════════════════════════════════════
+# Python / 工具
+# ══════════════════════════════════════════════
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# ══════════════════════════════════════════════
+# 编辑器与系统
+# ══════════════════════════════════════════════
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.workbuddy/
+# 安全审计的 CI 产物（报告是构建输出，不是源码）
+security-report/
+
+# --- Public repo sanitization rules ---
+/*.png
+/*.pdf
+/*.xlsx
+/*.dxf
+/*.bak*
+/*.html
+体检报告_*
+加固修复_*
+审计交接单_*
+量具中文化_*
+mirror/dingtalk.json.*
+.scratch/
+*.db-*
+
+# --- Deep scrub rules ---
+mirror/uploads/
+craft_*.json
+e2e_job.json
+guard_stats.json
+scale_crops.json
+scan.json
+气泡测量.json
+docs/security/audit-*.md
+
+live_check_*.py
+
+
+# --- Final public hygiene rules ---
+变更记录_*.md

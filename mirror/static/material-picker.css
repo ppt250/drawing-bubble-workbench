@@ -1,0 +1,587 @@
+/* 物料知识库 / 关联物料弹窗（历史图纸库扩展）
+   默认深色，.theme-light 下覆盖成浅色，与工作台其它弹窗保持一致。 */
+
+.history-library-material-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.history-library-material-entry em {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+/* 卡片里的物料行：物料号 · 物料名 · 规格 */
+.history-library-material {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(143, 151, 255, 0.18);
+  font-size: 13px;
+  color: #b6c0c8;
+}
+
+.history-library-material.is-empty {
+  color: #8a949c;
+}
+
+.history-library-material-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(143, 151, 255, 0.14);
+  color: #cfd4ff;
+}
+
+.history-library-material-name {
+  font-weight: 600;
+  color: #e8eef2;
+}
+
+.history-library-material-spec {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: #9fb0bd;
+  overflow-wrap: anywhere;
+}
+
+.history-library-material-flag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: rgba(255, 101, 101, 0.14);
+  color: #ff9a9a;
+}
+
+.history-library-material-empty-hint {
+  font-size: 12.5px;
+  color: #8a949c;
+}
+
+/* ---------------------------------------------------------------- 弹窗 */
+
+.material-picker-overlay {
+  /* 历史图纸库弹窗是 1050，物料弹窗必须压在上面 */
+  z-index: 1060;
+}
+
+.material-picker-dialog {
+  width: min(920px, calc(100vw - 48px));
+  min-height: 340px;
+  max-height: min(78vh, 760px);
+  display: flex;
+  flex-direction: column;
+}
+
+.material-picker-header {
+  align-items: flex-start;
+}
+
+.material-picker-heading h3 {
+  margin: 0;
+}
+
+.material-picker-subtitle {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: #8a949c;
+  overflow-wrap: anywhere;
+}
+
+.material-picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0 20px;
+}
+
+.material-picker-search {
+  flex: 1 1 auto;
+}
+
+.material-picker-status {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: #8a949c;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-picker-hint {
+  margin: 10px 0 0;
+  padding: 0 20px;
+  font-size: 12.5px;
+  color: #8a949c;
+  min-height: 16px;
+}
+
+.material-picker-list {
+  margin: 10px 0 0;
+  flex: 1 1 auto;
+  min-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 20px 4px;
+}
+
+@media (max-width: 768px) {
+  .material-picker-dialog {
+    width: calc(100vw - 24px);
+    min-height: 300px;
+    max-height: 82vh;
+  }
+
+  .material-picker-list {
+    min-height: 160px;
+  }
+
+  .material-picker-toolbar,
+  .material-picker-hint,
+  .material-picker-list {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .material-picker-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .material-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.material-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(143, 151, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+}
+
+.material-row:hover {
+  border-color: rgba(143, 151, 255, 0.42);
+  background: rgba(143, 151, 255, 0.08);
+}
+
+.material-row.is-current {
+  border-color: rgba(78, 216, 143, 0.5);
+  background: rgba(78, 216, 143, 0.08);
+}
+
+.material-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.material-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.material-row-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(143, 151, 255, 0.16);
+  color: #cfd4ff;
+  font-size: 12.5px;
+}
+
+.material-row-name {
+  font-weight: 600;
+  color: #e8eef2;
+}
+
+.material-row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: #9fb0bd;
+}
+
+.material-row-sub code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #c5d2da;
+  overflow-wrap: anywhere;
+}
+
+.material-row-flag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: rgba(255, 101, 101, 0.14);
+  color: #ff9a9a;
+}
+
+.material-row-flag.is-match {
+  background: rgba(78, 216, 143, 0.16);
+  color: #86e7b3;
+}
+
+.material-row-action {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  color: #bfc5ff;
+  white-space: nowrap;
+}
+
+.material-picker-footer {
+  margin-top: 14px;
+}
+
+.material-picker-empty {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #8a949c;
+}
+
+/* ---------------------------------------------------------------- 浅色主题 */
+
+.theme-light .history-library-material {
+  border-top-color: rgba(31, 78, 120, 0.14);
+  color: #4b5a6a;
+}
+
+.theme-light .history-library-material-code {
+  background: rgba(47, 111, 237, 0.1);
+  color: #2f6fed;
+}
+
+.theme-light .history-library-material-name {
+  color: #1c2a3a;
+}
+
+.theme-light .history-library-material-spec {
+  color: #5b6a7a;
+}
+
+.theme-light .material-row {
+  border-color: rgba(31, 78, 120, 0.12);
+  background: #ffffff;
+  color: #1c2a3a;
+}
+
+.theme-light .material-row:hover {
+  border-color: rgba(47, 111, 237, 0.42);
+  background: #f4f8ff;
+}
+
+.theme-light .material-row.is-current {
+  border-color: rgba(47, 165, 95, 0.5);
+  background: #f2fbf6;
+}
+
+.theme-light .material-row-code {
+  background: rgba(47, 111, 237, 0.1);
+  color: #2f6fed;
+}
+
+.theme-light .material-row-name {
+  color: #1c2a3a;
+}
+
+.theme-light .material-row-sub {
+  color: #5b6a7a;
+}
+
+.theme-light .material-row-sub code {
+  color: #33485c;
+}
+
+.theme-light .material-row-action {
+  color: #2f6fed;
+}
+
+.theme-light .material-picker-subtitle,
+.theme-light .material-picker-hint,
+.theme-light .material-picker-status,
+.theme-light .material-picker-empty {
+  color: #6b7a89;
+}
+
+.theme-light .history-library-material.is-empty,
+.theme-light .history-library-material-empty-hint {
+  color: #6b7a89;
+}
+
+/* 浅色主题下「已停用 / 匹配」标签要压深，否则淡色底上的淡色字看不清 */
+.theme-light .material-row-flag,
+.theme-light .history-library-material-flag {
+  background: rgba(255, 59, 48, 0.1);
+  color: #c9312a;
+}
+
+.theme-light .material-row-flag.is-match {
+  background: rgba(36, 138, 61, 0.12);
+  color: #1e7b45;
+}
+
+.theme-light .material-row.is-current .material-row-action {
+  color: #1e7b45;
+}
+
+/* ---------------------------------------------- 图纸信息弹窗里的物料条 */
+.drawing-info-material {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(143, 151, 255, 0.22);
+  background: rgba(143, 151, 255, 0.07);
+}
+
+.drawing-info-material-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawing-info-material-text strong {
+  font-size: 14px;
+  color: #e8eef2;
+  overflow-wrap: anywhere;
+}
+
+.drawing-info-material-text span {
+  font-size: 12.5px;
+  color: #8a949c;
+  overflow-wrap: anywhere;
+}
+
+.drawing-info-material .pill-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.theme-light .drawing-info-material {
+  border-color: rgba(47, 111, 237, 0.2);
+  background: #f4f8ff;
+}
+
+.theme-light .drawing-info-material-text strong {
+  color: #1c2a3a;
+}
+
+.theme-light .drawing-info-material-text span {
+  color: #6b7a89;
+}
+
+/* 图纸信息弹窗多出物料三字段后变高，小屏要能滚 */
+.drawing-info-dialog .drawing-info-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+/* ------------------------------------ 标注数据面板顶部的物料三字段 */
+/* 标注数据页多了物料条，网格从 3 行变 4 行（未选中时不显示批量条，会被压掉） */
+.tab-page[data-tab-page="gdt"].active {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.annotation-material-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(143, 151, 255, 0.18);
+  background: rgba(143, 151, 255, 0.055);
+  min-width: 0;
+}
+
+.annotation-material-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.annotation-material-bar-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #dfe6ea;
+  white-space: nowrap;
+}
+
+.annotation-material-status {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8a949c;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.annotation-material-status.is-linked {
+  color: #86e7b3;
+  background: rgba(78, 216, 143, 0.15);
+}
+
+.annotation-material-status.is-manual {
+  color: #f0c674;
+  background: rgba(240, 198, 116, 0.14);
+}
+
+.annotation-material-pick {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 151, 255, 0.4);
+  background: rgba(143, 151, 255, 0.12);
+  color: #cfd4ff;
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.annotation-material-pick:hover {
+  background: rgba(143, 151, 255, 0.22);
+  border-color: rgba(143, 151, 255, 0.62);
+}
+
+.annotation-material-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 8px;
+}
+
+.annotation-material-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.annotation-material-field-wide {
+  grid-column: 1 / -1;
+}
+
+.annotation-material-field > span {
+  font-size: 11px;
+  color: #8a949c;
+  letter-spacing: 0.02em;
+}
+
+.annotation-material-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.26);
+  color: #e8eef2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.annotation-material-field input::placeholder {
+  color: #6b7780;
+  font-family: inherit;
+}
+
+.annotation-material-field input:focus {
+  outline: none;
+  border-color: rgba(143, 151, 255, 0.62);
+  box-shadow: 0 0 0 2px rgba(143, 151, 255, 0.16);
+}
+
+/* 窄面板（手机 / 窄侧栏）改成单列，避免输入框挤成一条缝 */
+@media (max-width: 900px) {
+  .annotation-material-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .annotation-material-field-wide {
+    grid-column: auto;
+  }
+}
+
+/* ------------------------------------------------ 浅色主题 */
+.theme-light .annotation-material-bar {
+  border-color: rgba(31, 78, 120, 0.14);
+  background: #f7f9fc;
+}
+
+.theme-light .annotation-material-bar-title {
+  color: #1c2a3a;
+}
+
+.theme-light .annotation-material-status {
+  color: #6b7a89;
+  background: rgba(31, 78, 120, 0.07);
+}
+
+.theme-light .annotation-material-status.is-linked {
+  color: #1e7b45;
+  background: rgba(36, 138, 61, 0.12);
+}
+
+.theme-light .annotation-material-status.is-manual {
+  color: #8a5a00;
+  background: rgba(232, 151, 31, 0.14);
+}
+
+.theme-light .annotation-material-pick {
+  border-color: rgba(47, 111, 237, 0.32);
+  background: #ffffff;
+  color: #2f6fed;
+}
+
+.theme-light .annotation-material-pick:hover {
+  background: #eaf2ff;
+  border-color: rgba(47, 111, 237, 0.55);
+}
+
+.theme-light .annotation-material-field > span {
+  color: #6b7a89;
+}
+
+.theme-light .annotation-material-field input {
+  border-color: rgba(31, 78, 120, 0.16);
+  background: #ffffff;
+  color: #1c2a3a;
+}
+
+.theme-light .annotation-material-field input::placeholder {
+  color: #98a4b0;
+}
+
+.theme-light .annotation-material-field input:focus {
+  border-color: rgba(47, 111, 237, 0.55);
+  box-shadow: 0 0 0 2px rgba(47, 111, 237, 0.12);
+}

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图纸工具箱</title>
+<link rel="icon" href="/static/brand/icon.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --line: #e3e6ea;
+    --text: #1c2a3a;
+    --sub: #6b7684;
+    --blue: #2f6fed;
+    --green: #107c41;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 20px 64px;
+    background: var(--bg); color: var(--text);
+    font: 15px/1.7 "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  .lead { color: var(--sub); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  a.card {
+    display: block; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 24px 22px; transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  a.card:hover { border-color: var(--blue); box-shadow: 0 6px 20px rgba(47,111,237,.12); transform: translateY(-2px); }
+  .tag {
+    display: inline-block; font-size: 12px; line-height: 1; padding: 5px 9px;
+    border-radius: 999px; margin-bottom: 12px; color: #fff;
+  }
+  .tag.bubble { background: var(--blue); }
+  .tag.cad { background: var(--green); }
+  .card h2 { font-size: 18px; margin: 0 0 8px; }
+  .card p { margin: 0 0 14px; color: var(--sub); }
+  .steps { margin: 0; padding-left: 18px; color: var(--sub); font-size: 13px; }
+  .steps li { margin: 2px 0; }
+  .go { margin-top: 16px; font-size: 13px; color: var(--blue); font-weight: 600; }
+  .note { margin-top: 26px; font-size: 13px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>图纸工具箱</h1>
+  <p class="lead">两个互相独立的功能，数据不互通，各走各的流程。</p>
+
+  <div class="grid">
+    <a class="card" id="entry-bubble" href="/app">
+      <span class="tag bubble">气泡标注</span>
+      <h2>工程图纸 AI 气泡标注</h2>
+      <p>识别尺寸、公差、形位公差，自动编号气泡，导出 FAI 检测表。</p>
+      <ol class="steps">
+        <li>上传图纸（PDF / 图片）</li>
+        <li>AI 识别尺寸与公差</li>
+        <li>逐项核对、修正、补充</li>
+        <li>导出 Excel 检测表 / 下载气泡图</li>
+      </ol>
+      <div class="go">进入气泡标注 →</div>
+    </a>
+
+    <a class="card" id="entry-cad" href="/cad">
+      <span class="tag cad">CAD 出图</span>
+      <h2>PDF 转可编辑 CAD（DXF）</h2>
+      <p>从 PDF 提取矢量几何，尺寸建成原生标注，说明建成可编辑文字。</p>
+      <ol class="steps">
+        <li>上传 PDF 图纸</li>
+        <li>自动标定比例、重建矢量几何</li>
+        <li>尺寸建成原生 DIMENSION，说明建成 MTEXT</li>
+        <li>下载 DXF，用 AutoCAD / 中望 / 浩辰打开</li>
+      </ol>
+      <div class="go">进入 CAD 出图 →</div>
+    </a>
+  </div>
+
+  <p class="note">说明：CAD 出图只支持 PDF（需要矢量几何），只处理第 1 页；尺寸只有实测值与图上数字吻合时才建成原生标注，其余保留为文字并在报告里列出。</p>
+</div>
+
+<script>
+  // 钉钉内置浏览器里会话票走地址栏，跨页跳转要带上，否则会退回未登录；
+  // 平台分享链接靠 sharecode 放行，不带下去下一跳会被判「链接不完整」。
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var keep = [];
+    var sid = q.get("_sid");
+    var sc = q.get("sharecode");
+    if (sid) keep.push("_sid=" + encodeURIComponent(sid));
+    if (sc) keep.push("sharecode=" + encodeURIComponent(sc));
+    if (!keep.length) return;
+    var suffix = "?" + keep.join("&");
+    document.querySelectorAll("a.card").forEach(function (a) {
+      a.href = a.getAttribute("href") + suffix;
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+rules:
+  # ============ 代码执行 / 反序列化 ============
+  - id: py.eval-exec
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval/exec 执行动态字符串，输入可控时等于任意代码执行。
+      确认动作：追查参数来源。全部为常量或白名单枚举则判不成立。
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: py.pickle-deserialize
+    languages: [python]
+    severity: ERROR
+    message: >-
+      pickle 反序列化可执行任意代码，反序列化不可信数据等同于 RCE。
+      确认动作：确认数据来源是否完全本地可信（如自己写的缓存文件）。来自网络/上传/数据库一律成立。
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: cPickle.loads(...)
+
+  - id: py.yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      yaml.load 未指定 SafeLoader 时可构造对象，导致代码执行。
+      确认动作：确认是否传了 Loader=SafeLoader。已传则判不成立。
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+      - pattern-not: yaml.safe_load(...)
+
+  # ============ 命令执行 ============
+  - id: py.subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess 使用 shell=True，参数拼接时构成命令注入。
+      确认动作：确认命令字符串是否含变量。纯常量则风险降级为 P3。
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.call(..., shell=True, ...)
+      - pattern: subprocess.check_output(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+
+  # ============ TLS 校验 ============
+  - id: py.tls-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: >-
+      关闭 TLS 证书校验，使中间人攻击可行。
+      确认动作：确认是否仅用于自签名测试环境；生产路径上一律成立。
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: $C(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.check_hostname = False
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+
+  # ============ 认证与凭据比较 ============
+  - id: py.hmac-compare-eq
+    languages: [python]
+    severity: WARNING
+    message: >-
+      签名/摘要用 == 比较，存在时序侧信道。应使用 hmac.compare_digest。
+      确认动作：确认比较的两个值是否只有一方可控；双方均不可控则降级。
+    patterns:
+      - pattern-either:
+          - pattern: hmac.new(...).hexdigest() == $B
+          - pattern: $A == hmac.new(...).hexdigest()
+          - pattern: hmac.new(...).digest() == $B
+          - pattern: $A == hmac.new(...).digest()
+          - pattern: hashlib.$H(...).hexdigest() == $B
+      - pattern-not: hmac.compare_digest(...)
+
+  # ============ 注入 ============
+  - id: py.sql-string-concat
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL 由字符串拼接构造，存在注入。
+      确认动作：确认拼接段是否全部为常量/白名单（表名、列名枚举）。含用户值即成立。
+    pattern-either:
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute(f"...{$X}...", ...)
+      - pattern: $CUR.executescript("..." + $X, ...)
+      - pattern: $CUR.execute("...%s..." % $X, ...)
+
+  # ============ SSRF ============
+  # 说明：本规则只看调用形态，无法追踪数据流，误报率天生偏高。
+  # 因此定为 INFO（提示级，不进工单），只用于提醒 Auditor 去追溯来源。
+  - id: py.ssrf-urlopen-param
+    languages: [python]
+    severity: INFO
+    message: >-
+      [提示级] urlopen 的目标来自变量，需人工追溯来源；若 host 可被外部影响才构成 SSRF。
+      多数情况下 url 由「配置的 base + 内部常量 path」拼成，属不成立。
+    patterns:
+      - pattern-either:
+          - pattern: urllib.request.urlopen($URL, ...)
+          - pattern: urllib.request.urlopen(urllib.request.Request($URL, ...), ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^[a-z_][a-z0-9_]*$
+      - pattern-not: urllib.request.urlopen("...", ...)
+
+  # ============ 错误处理 ============
+  - id: py.except-pass-swallow
+    languages: [python]
+    severity: WARNING
+    message: >-
+      except 块内只有 pass/continue，异常被静默吞掉。
+      注意：日志失败、脏数据跳过、chmod 在 Windows 失败等属合理防御，多数为不成立。
+      确认动作：只在该异常发生在「写库/同步/认证」等必须感知的路径时才判成立。
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except ...:
+                  pass
+          - pattern: |
+              try:
+                  ...
+              except ...:
+                  continue
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              raise ...
+              ...
+
+  - id: py.bare-except
+    languages: [python]
+    severity: INFO
+    message: >-
+      裸 except（不指定异常类型），会连 KeyboardInterrupt/SystemExit 都吞掉。
+      确认动作：确认是否意图捕获全部异常；是有意的则降级为提示。
+    pattern: |
+      try:
+          ...
+      except:
+          ...
+
+  # ============ 凭据与日志 ============
+  - id: py.hardcoded-secret-assign
+    languages: [python]
+    severity: ERROR
+    message: >-
+      变量名含 password/secret/token/api_key 且被赋值为字面量，疑似硬编码凭据。
+      确认动作：确认为测试假值（test/fake/dummy/mock 等）则判不成立；生产代码中一律成立。
+    patterns:
+      - pattern-either:
+          - pattern: $VAR = $VAL
+          - pattern: $OBJ["$KEY"] = $VAL
+          - pattern: $OBJ['$KEY'] = $VAL
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i)^[a-z_][a-z0-9_]*(password|passwd|pwd|secret|token|api_?key|app_?key|access_?key|private_?key)[a-z0-9_]*$
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: ^["'][^"']{6,}["']$
+      # 排除测试假值：值本身含 test/fake/dummy/mock/example/placeholder/xxx/change ?me
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: ^(?!["'][^"']*(?i:test|fake|dummy|mock|example|sample|placeholder|xxx|change)[^"']*["']).*$
+      # 排除从环境变量/配置读取的写法
+      - pattern-not: $VAR = os.environ.get(...)
+      - pattern-not: $VAR = os.getenv(...)
+
+  - id: py.log-sensitive-value
+    languages: [python]
+    severity: WARNING
+    message: >-
+      日志中输出疑似凭据的变量值，会落到日志文件。
+      确认动作：确认输出的是值本身，而不是「已设置/长度」之类存在性标记。
+    patterns:
+      - pattern-either:
+          - pattern: print(..., $V, ...)
+          - pattern: logging.$L(..., $V, ...)
+          - pattern: logger.$L(..., $V, ...)
+      # 只匹配「变量名」本身含敏感词，不匹配含敏感词字样的字符串字面量
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i)^[a-z_][a-z0-9_]*(password|passwd|pwd|secret|token|apikey|api_key|appkey|app_key|authorization|credential)[a-z0-9_]*$
+
+  # ============ 文件与路径 ============
+  - id: py.path-traversal-open
+    languages: [python]
+    severity: WARNING
+    message: >-
+      用外部输入直接拼接路径后打开文件，存在路径遍历（../）。
+      确认动作：确认拼接前是否有 basename/白名单校验。有则判不成立。
+    patterns:
+      - pattern-either:
+          - pattern: open(os.path.join($BASE, $X), ...)
+          - pattern: open($BASE + $X, ...)
+          - pattern: Path($BASE, $X).read_text(...)
+          - pattern: Path($BASE, $X).read_bytes(...)
+      - pattern-not: open(os.path.join($BASE, "..."), ...)
